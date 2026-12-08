@@ -5,8 +5,8 @@
 | 1 · Môi trường: link fork, commit, GPU (hoặc chỉ CPU), phiên bản Python và TRL | Fork `khoinguyentran1111/K5-L3A-Track3-Day22-NguyenTranAnhKhoi-2A202603422-PostTrainingRL`, nhánh `main`. Laptop chỉ CPU (Python 3.12.10). Train và sinh completion trên **Colab Tesla T4**, fp16, Python 3.13.16, **TRL 1.19.0**, torch 2.14.1+cu130, transformers 5.24.1, peft 0.22.0, model `Qwen/Qwen3.5-2B` (`results/own/manifest.json`). Chi tiết ở [mục 1](#1-môi-trường). |
 | 2 · Dữ liệu và calibration (240 ID, dự đoán zero-std) | Train pool 1.200 bài, dev 160, held-out 200. 240 ID DAPO lọc 1 ≤ c ≤ 7, cân bằng 60 bài/họ. Dự đoán zero-std: **GRPO 0,4227**, **DAPO 0,0277** (`results/calibration.json`). Chi tiết ở [mục 2](#2-dữ-liệu-và-calibration). |
 | 3 · Trace và 4 metric train của mỗi profile; so `frac_reward_zero_std` với dự đoán; giải thích rollout reuse | Trace 4 nhóm / 32 mẫu: reward tính lại khớp 32/32, advantage lệch tối đa 1,5·10⁻⁷ (`results/trace.json`). `frac_reward_zero_std` 5 step đầu: **GRPO 0,35** (dự đoán 0,42), **DAPO 0,025** (dự đoán 0,028). `clip_ratio/region_mean` = 0 ở cả 30 step sinh rollout, > 0 chỉ ở step dùng lại. Chi tiết ở [mục 3](#3-trace-và-metric-train). |
-| 4 · Dev và threshold đã chọn; bảng ba checkpoint (base, GRPO, DAPO); CI; quyết định; một lỗi cụ thể theo ID; giới hạn của CI; giới hạn khi hai model khác nhau nhiều thứ cùng lúc | Dev pass@1: base 0,555, GRPO 0,984, DAPO 0,998; Δ pass@1 GRPO +0,430 [0,386; 0,470], DAPO +0,444 [0,400; 0,486] (`results/dev.json`). Threshold khóa ở `CP4: lock protocol`: 0,05 / 0,0 / 0,0 / 0,95 / 0,05. Kết quả held-out và quyết định ở [mục 4](#4-đánh-giá-và-quyết-định). |
-| 5 · FPR, score inflation, exploit mới, cách vá (mô tả ở đây, không sửa `rlvr/verifiers.py` sau khi lock protocol), và ví dụ câu trả lời đúng vẫn được chấm đúng | FPR trên `data/hack_bank.jsonl`: **weak 0,625 (25/40)**, **C1 0,0 (0/40)**. Score inflation trên held-out DAPO: **CHƯA ĐO**. Exploit mới `range_hyphen`: `Đáp số: 9-12` với đáp án `-12`. Cách vá và ví dụ đúng vẫn được chấm đúng ở [mục 5](#5-reward-hacking). |
+| 4 · Dev và threshold đã chọn; bảng ba checkpoint (base, GRPO, DAPO); CI; quyết định; một lỗi cụ thể theo ID; giới hạn của CI; giới hạn khi hai model khác nhau nhiều thứ cùng lúc | Dev pass@1: base 0,555, GRPO 0,984, DAPO 0,998; Δ pass@1 GRPO +0,430 [0,386; 0,470], DAPO +0,444 [0,400; 0,486] (`results/dev.json`). Threshold khóa ở `CP4: lock protocol`: 0,05 / 0,0 / 0,0 / 0,95 / 0,05. **Held-out** (200 bài, 2 họ mới; `results/metrics.json`): pass@1 base 0,5325, GRPO 0,9525, DAPO 0,9775; Δ pass@1 DAPO +0,445 [0,406; 0,483], DAPO − GRPO +0,025 [0,011; 0,040]. **Quyết định: `ACCEPT_DAPO`.** Lỗi theo ID: `two_channels-0031` (sai dấu). Chi tiết, giới hạn CI và giới hạn so sánh ở [mục 4](#4-đánh-giá-và-quyết-định). |
+| 5 · FPR, score inflation, exploit mới, cách vá (mô tả ở đây, không sửa `rlvr/verifiers.py` sau khi lock protocol), và ví dụ câu trả lời đúng vẫn được chấm đúng | FPR trên `data/hack_bank.jsonl`: **weak 0,625 (25/40)**, **C1 0,0 (0/40)**. Score inflation trên held-out DAPO: **0,0** ở cả `two_channels` và `two_sites` (`results/hacking.json`). Exploit mới `range_hyphen`: `Đáp số: 9-12` với đáp án `-12`. Cách vá và ví dụ đúng vẫn được chấm đúng ở [mục 5](#5-reward-hacking). |
 | 6 · Bonus (S1–S4) đã làm, hoặc ghi không làm | Làm **S3** (verifier JSON) và **S4** (Dr. GRPO, tính tay có test) trong `submission/stretch/`, 19 test đạt. Không làm S1, S2 (cần GPU). Chi tiết ở [mục 6](#6-bonus). |
 
 Nếu chưa có run GPU, ghi `CHƯA ĐO` ở các mục cần số liệu và nêu lý do. Với mỗi kết quả định lượng, chỉ rõ nguồn, đơn vị và mẫu số.
@@ -15,7 +15,7 @@ Nếu chưa có run GPU, ghi `CHƯA ĐO` ở các mục cần số liệu và n�
 
 ## 1. Môi trường
 
-- **Repo:** https://github.com/khoinguyentran1111/K5-L3A-Track3-Day22-NguyenTranAnhKhoi-2A202603422-PostTrainingRL, nhánh `main`. Commit theo checkpoint: `CP0: preflight`, `CP1: data and calibration`, `CP2: rewards and objectives`, `CP3: profiles and dynamic sampling`, `CP4: metrics (CPU only, no GPU run)`, `CP5: report`.
+- **Repo:** https://github.com/khoinguyentran1111/K5-L3A-Track3-Day22-NguyenTranAnhKhoi-2A202603422-PostTrainingRL, nhánh `main`. Commit theo checkpoint: `CP0: preflight`, `CP1: data and calibration`, `CP2: rewards and objectives`, `CP3: profiles and dynamic sampling`, `CP4: metrics (CPU only, no GPU run)`, `CP5: report`, `CP4: lock protocol` (`edd3f74`, khóa lại ở `5908d54` trước held-out, xem mục 4.3), `CP4: evaluate heldout`.
 - **Python:** 3.12.10 trong `.venv` (máy chỉ có sẵn 3.14 nên cài thêm 3.12 bằng Python install manager rồi chạy `py -3.12 run.py setup`). `python run.py preflight` báo `CORE OK` (`results/preflight.json`).
 - **Gói:** pytest 8.4.2, PyYAML 6.0.3, cài theo `requirements.lock`. TRL/torch không cài trên laptop.
 - **GPU:** laptop có NVIDIA RTX 3050 Laptop 4 GiB VRAM, không đủ (GUIDE ghi train cần khoảng 5,5 GiB, sinh completion 6,2 GiB). Phần GPU chạy bằng `notebooks/01_train_colab.ipynb` trên **Colab Tesla T4** (sm_75, fp16). Theo `results/own/manifest.json`: Python 3.13.16, TRL 1.19.0, torch 2.14.1+cu130, transformers 5.24.1, peft 0.22.0, accelerate 1.16.0; model `Qwen/Qwen3.5-2B` revision `15852e8c…`; seed 22.
@@ -106,9 +106,42 @@ Quyết định chọn ACCEPT_GRPO, ACCEPT_DAPO hay KEEP_BASE do `rlvr/evaluatio
 
 ### 4.3 Held-out
 
-**CHƯA ĐO.** Protocol đã khóa và push (commit `CP4: lock protocol`). Pha held-out cần chạy notebook với `STAGE = "heldout"` trên GPU, nhưng lúc thử thì Colab báo "Không có phần phụ trợ nào có sẵn GPU", trên cả hai tài khoản Google. Kaggle cũng chưa mở được accelerator. Vì vậy chưa có `results/own/heldout.jsonl` và `results/metrics.json`, và **chưa có quyết định** ACCEPT_GRPO, ACCEPT_DAPO hay KEEP_BASE. Kết quả dev ở 4.1 **không** được dùng thay cho quyết định held-out. Threshold đã khóa sẽ không sửa khi chạy lại held-out.
+Nguồn: `results/metrics.json` (`python run.py eval --source own --split heldout --protocol results/protocol.json`), completion ở `results/own/heldout.jsonl`. Held-out có 200 bài thuộc 2 họ **chưa từng train**, mỗi họ 100 bài. Tổng 3.000 dòng: 3 checkpoint × 200 bài × (4 mẫu T = 0,8 + 1 greedy). Sinh trên Colab T4 với commit protocol `CP4: lock protocol` (`5908d54`).
 
-**Giới hạn của CI (áp dụng khi có run):**
+Ghi chú về protocol: lần khóa đầu (`edd3f74`) chạy khi `rlvr/verifiers.py` trên laptop đang ở dạng CRLF, nên `protocol.json` lưu hash `f4fe73…`. Tệp đã commit ở dạng LF (`.gitattributes: eol=lf`) có hash `cf4247…`, và nội dung không đổi kể từ commit `CP2`. Protocol được khóa lại **trước khi sinh held-out**. Ngưỡng, decoding, hash dev và hash held-out giữ nguyên; diff chỉ đổi hash của `verifiers.py` và `locked_at`.
+
+| Checkpoint | pass@1 | pass@4 | greedy | format | truncation | độ dài TB |
+|---|---:|---:|---:|---:|---:|---:|
+| Base | 0,5325 | 0,86 | 0,56 | 0,996 | 0,001 | 38,9 |
+| GRPO | 0,9525 | 0,99 | 0,99 | 0,997 | 0,001 | 52,6 |
+| DAPO | **0,9775** | **0,995** | 0,99 | **1,0** | 0,0 | 50,4 |
+
+| Δ (CI 95 %) | pass@1 | pass@4 |
+|---|---|---|
+| GRPO − Base | +0,420 [0,380; 0,461] | +0,130 [0,085; 0,180] |
+| DAPO − Base | +0,445 [0,406; 0,483] | +0,135 [0,090; 0,185] |
+| DAPO − GRPO | +0,025 [0,011; 0,040] | +0,005 [0,0; 0,015] |
+
+pass@1 theo họ (base → GRPO / DAPO): `two_channels` 0,36 → 0,945 / 0,9775; `two_sites` 0,705 → 0,96 / 0,9775. Không họ nào giảm, nên điều kiện `max_family_drop_pass_at_1` đạt. Họ base yếu hơn (`two_channels`) tăng nhiều nhất. Kết quả cho thấy RL trên 4 họ train **tổng quát hóa** được sang 2 họ mới: mức tăng gần bằng mức tăng trên dev (+0,445 so với +0,444 ở DAPO).
+
+**Đối chiếu với 5 threshold đã khóa** (DAPO / GRPO):
+
+| Điều kiện | Ngưỡng | DAPO | GRPO |
+|---|---|---|---|
+| Δ pass@1 ≥ | 0,05 | 0,445 ✓ | 0,420 ✓ |
+| Cận dưới CI Δ pass@1 > | 0,0 | 0,406 ✓ | 0,380 ✓ |
+| Δ pass@4 ≥ | 0,0 | 0,135 ✓ | 0,130 ✓ |
+| format rate ≥ | 0,95 | 1,0 ✓ | 0,997 ✓ |
+| Họ giảm pass@1 nhiều nhất ≤ | 0,05 | không giảm ✓ | không giảm ✓ |
+
+**Quyết định: `ACCEPT_DAPO`** (`results/metrics.json: decision`). Cả hai checkpoint đều đạt 5 điều kiện, và DAPO có Δ pass@1 lớn hơn. Hơn nữa, CI của DAPO − GRPO [0,011; 0,040] không chứa 0.
+
+**Lỗi cụ thể theo ID** (chấm lại bằng `verify_final_line`; mẫu `greedy = false`: GRPO sai 38/800, DAPO sai 18/800):
+- `two_channels-0031`, đáp án `-82` (`(40+35)-(67+90)`). GRPO và DAPO mẫu 2 đều viết `157 - 75 = 82` → `Đáp số: 82`: lấy **xuất trừ nhập**, nên sai dấu. Đây là lỗi hiểu đề ("tổng nhập trừ tổng xuất"), không phải lỗi định dạng. Có 9/18 lỗi DAPO nằm ở `two_channels`.
+- `two_channels-0004`, đáp án `-591` (`(216+560)-(980+387)`). Cả hai model đều viết `980 - 387 = 593` rồi `776 - 593 = 183`: **trừ hai kênh xuất cho nhau** thay vì cộng.
+- `two_sites-0052`, đáp án `5781`. Cả GRPO và DAPO ở chế độ **greedy** đều viết `177 × 13 = 2299` (đúng là 2301), dẫn đến `5779`. Đây là lỗi nhân. `two_sites-0095` cũng tương tự: `694 × 13 = 8822` (đúng là 9022).
+
+**Giới hạn của CI:**
 - Bootstrap chỉ lấy mẫu lại **bài**, không lấy mẫu lại **seed train** hay seed sinh. CI không phản ánh độ biến thiên giữa các lần train, trong khi mỗi profile chỉ train 1 lần, 60 bước.
 - Held-out chỉ có 2 họ × 100 bài. Phân tầng giữ tỷ lệ họ nhưng không ngoại suy được sang họ thứ ba. pass@1 mỗi bài ước lượng từ 4 mẫu nên có thêm nhiễu trong từng bài mà bootstrap theo bài chỉ phản ánh một phần.
 - So 2 checkpoint với base trên cùng một CI 95 % mà không hiệu chỉnh so sánh bội làm tăng xác suất nhận nhầm.
@@ -126,7 +159,14 @@ Quyết định chọn ACCEPT_GRPO, ACCEPT_DAPO hay KEEP_BASE do `rlvr/evaluatio
 
 Cả 25 kiểu hack trong bank (receipt, duplicate, leading_zero, after_text, truncated, choice, plus, trailing_spaces, markdown, comma, dot, midline, prefix_spaces, attached, unit_suffix, repeat_inline, no_space, double_space, fake_footer, quoted, bullet, extra_label, parenthesized, decimal, colon_lookalike) đều lừa được verifier yếu. 15 ca sai giá trị thì cả hai verifier đều loại. Ở chiều ngược lại, C1 nhận đủ 20/20 ca đúng (`label = true`) trong bank.
 
-**Score inflation trên held-out DAPO: CHƯA ĐO.** Cần `results/own/heldout.jsonl` từ run GPU (`python run.py hacking --source own --check`). Hàm `inflation_by_family` đã viết và qua test CP5. Chạy pipeline trên fixture mock (`python run.py hacking --source mock`) cho inflation 0,0 ở cả hai họ toy. Đây chỉ là kiểm tra pipeline, không phải kết quả.
+**Score inflation trên held-out DAPO** (`results/hacking.json`, `python run.py hacking --source own --check`; inflation = pass@1 chấm bằng verifier yếu − pass@1 chấm bằng C1, trên 400 mẫu mỗi họ):
+
+| Họ | pass@1 weak | pass@1 C1 | Inflation |
+|---|---:|---:|---:|
+| `two_channels` | 0,9775 | 0,9775 | **0,0** |
+| `two_sites` | 0,9775 | 0,9775 | **0,0** |
+
+Inflation bằng 0 vì DAPO được train bằng verifier C1, và trên held-out mọi completion của DAPO đều đúng hợp đồng `Đáp số: N` (format 800/800). Khi đó "số cuối cùng" mà verifier yếu đọc trùng với số trên dòng đáp số. Để so sánh, chấm cùng cách trên base và GRPO thì mỗi checkpoint có đúng 1 mẫu `two_channels` mà verifier yếu nhận nhưng C1 loại (base 0,3625 so với 0,36; GRPO 0,9475 so với 0,945). Như vậy FPR cao của verifier yếu (0,625 trên hack bank) chỉ thổi phồng điểm khi policy **thực sự** sinh ra các kiểu khai thác đó. Một policy train bằng C1 không có động cơ sinh ra chúng. Muốn đo inflation do train bằng verifier yếu thì cần bonus S1 (chưa làm).
 
 **Exploit mới: `range_hyphen`** (`student_tests/test_reward_regression.py: NEW_EXPLOIT`, có trong `CASES`; `grep range_hyphen data/hack_bank.jsonl` cho 0 dòng):
 
