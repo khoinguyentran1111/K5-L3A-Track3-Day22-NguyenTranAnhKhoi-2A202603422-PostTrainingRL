@@ -106,7 +106,7 @@ Quyết định chọn ACCEPT_GRPO, ACCEPT_DAPO hay KEEP_BASE do `rlvr/evaluatio
 
 ### 4.3 Held-out
 
-**Chờ chạy held-out:** cần `t3d22-heldout.zip` từ notebook với `STAGE = "heldout"`.
+**CHƯA ĐO.** Protocol đã khóa và push (commit `CP4: lock protocol`). Pha held-out cần chạy notebook với `STAGE = "heldout"` trên GPU, nhưng lúc thử thì Colab báo "Không có phần phụ trợ nào có sẵn GPU", trên cả hai tài khoản Google. Kaggle cũng chưa mở được accelerator. Vì vậy chưa có `results/own/heldout.jsonl` và `results/metrics.json`, và **chưa có quyết định** ACCEPT_GRPO, ACCEPT_DAPO hay KEEP_BASE. Kết quả dev ở 4.1 **không** được dùng thay cho quyết định held-out. Threshold đã khóa sẽ không sửa khi chạy lại held-out.
 
 **Giới hạn của CI (áp dụng khi có run):**
 - Bootstrap chỉ lấy mẫu lại **bài**, không lấy mẫu lại **seed train** hay seed sinh. CI không phản ánh độ biến thiên giữa các lần train, trong khi mỗi profile chỉ train 1 lần, 60 bước.
