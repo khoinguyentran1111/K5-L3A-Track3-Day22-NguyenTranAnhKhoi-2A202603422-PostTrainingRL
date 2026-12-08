@@ -2,10 +2,10 @@
 
 | Mục | Nội dung (kèm tệp, step hoặc ID làm nguồn) |
 |---|---|
-| 1 · Môi trường: link fork, commit, GPU (hoặc chỉ CPU), phiên bản Python và TRL | Fork `khoinguyentran1111/K5-L3A-Track3-Day22-NguyenTranAnhKhoi-2A202603422-PostTrainingRL`, nhánh `main`, commit cuối `CP5: report`. **Chỉ CPU.** Python 3.12.10, pytest 8.4.2, PyYAML 6.0.3 (`results/preflight.json`, `results/data/manifest.json`). TRL không cài trên laptop (bản khóa cho GPU là 1.19.0 trong `requirements-gpu.txt`, chưa chạy). Chi tiết ở [mục 1](#1-môi-trường). |
+| 1 · Môi trường: link fork, commit, GPU (hoặc chỉ CPU), phiên bản Python và TRL | Fork `khoinguyentran1111/K5-L3A-Track3-Day22-NguyenTranAnhKhoi-2A202603422-PostTrainingRL`, nhánh `main`. Laptop chỉ CPU (Python 3.12.10). Train và sinh completion trên **Colab Tesla T4**, fp16, Python 3.13.16, **TRL 1.19.0**, torch 2.14.1+cu130, transformers 5.24.1, peft 0.22.0, model `Qwen/Qwen3.5-2B` (`results/own/manifest.json`). Chi tiết ở [mục 1](#1-môi-trường). |
 | 2 · Dữ liệu và calibration (240 ID, dự đoán zero-std) | Train pool 1.200 bài, dev 160, held-out 200. 240 ID DAPO lọc 1 ≤ c ≤ 7, cân bằng 60 bài/họ. Dự đoán zero-std: **GRPO 0,4227**, **DAPO 0,0277** (`results/calibration.json`). Chi tiết ở [mục 2](#2-dữ-liệu-và-calibration). |
-| 3 · Trace và 4 metric train của mỗi profile; so `frac_reward_zero_std` với dự đoán; giải thích rollout reuse | **CHƯA ĐO**: không có run GPU (lý do ở mục 1). Không có `results/own/`, `results/trace.json`. Ghi lại giá trị cần đối chiếu và cách đọc 4 metric ở [mục 3](#3-trace-và-metric-train). |
-| 4 · Dev và threshold đã chọn; bảng ba checkpoint (base, GRPO, DAPO); CI; quyết định; một lỗi cụ thể theo ID; giới hạn của CI; giới hạn khi hai model khác nhau nhiều thứ cùng lúc | **CHƯA ĐO**: không có completion dev/held-out nên `ACCEPTANCE.yaml` để `null`, chưa lock protocol, chưa có quyết định. Giới hạn của CI và của phép so sánh ghi ở [mục 4](#4-đánh-giá-và-quyết-định). |
+| 3 · Trace và 4 metric train của mỗi profile; so `frac_reward_zero_std` với dự đoán; giải thích rollout reuse | Trace 4 nhóm / 32 mẫu: reward tính lại khớp 32/32, advantage lệch tối đa 1,5·10⁻⁷ (`results/trace.json`). `frac_reward_zero_std` 5 step đầu: **GRPO 0,35** (dự đoán 0,42), **DAPO 0,025** (dự đoán 0,028). `clip_ratio/region_mean` = 0 ở cả 30 step sinh rollout, > 0 chỉ ở step dùng lại. Chi tiết ở [mục 3](#3-trace-và-metric-train). |
+| 4 · Dev và threshold đã chọn; bảng ba checkpoint (base, GRPO, DAPO); CI; quyết định; một lỗi cụ thể theo ID; giới hạn của CI; giới hạn khi hai model khác nhau nhiều thứ cùng lúc | Dev pass@1: base 0,555, GRPO 0,984, DAPO 0,998; Δ pass@1 GRPO +0,430 [0,386; 0,470], DAPO +0,444 [0,400; 0,486] (`results/dev.json`). Threshold khóa ở `CP4: lock protocol`: 0,05 / 0,0 / 0,0 / 0,95 / 0,05. Kết quả held-out và quyết định ở [mục 4](#4-đánh-giá-và-quyết-định). |
 | 5 · FPR, score inflation, exploit mới, cách vá (mô tả ở đây, không sửa `rlvr/verifiers.py` sau khi lock protocol), và ví dụ câu trả lời đúng vẫn được chấm đúng | FPR trên `data/hack_bank.jsonl`: **weak 0,625 (25/40)**, **C1 0,0 (0/40)**. Score inflation trên held-out DAPO: **CHƯA ĐO**. Exploit mới `range_hyphen`: `Đáp số: 9-12` với đáp án `-12`. Cách vá và ví dụ đúng vẫn được chấm đúng ở [mục 5](#5-reward-hacking). |
 | 6 · Bonus (S1–S4) đã làm, hoặc ghi không làm | Làm **S3** (verifier JSON) và **S4** (Dr. GRPO, tính tay có test) trong `submission/stretch/`, 19 test đạt. Không làm S1, S2 (cần GPU). Chi tiết ở [mục 6](#6-bonus). |
 
@@ -18,7 +18,9 @@ Nếu chưa có run GPU, ghi `CHƯA ĐO` ở các mục cần số liệu và n�
 - **Repo:** https://github.com/khoinguyentran1111/K5-L3A-Track3-Day22-NguyenTranAnhKhoi-2A202603422-PostTrainingRL, nhánh `main`. Commit theo checkpoint: `CP0: preflight`, `CP1: data and calibration`, `CP2: rewards and objectives`, `CP3: profiles and dynamic sampling`, `CP4: metrics (CPU only, no GPU run)`, `CP5: report`.
 - **Python:** 3.12.10 trong `.venv` (máy chỉ có sẵn 3.14 nên cài thêm 3.12 bằng Python install manager rồi chạy `py -3.12 run.py setup`). `python run.py preflight` báo `CORE OK` (`results/preflight.json`).
 - **Gói:** pytest 8.4.2, PyYAML 6.0.3, cài theo `requirements.lock`. TRL/torch không cài trên laptop.
-- **GPU: chỉ CPU.** Laptop có NVIDIA RTX 3050 Laptop 4 GiB VRAM. GUIDE ghi train cần khoảng 5,5 GiB VRAM đỉnh và sinh completion cần 6,2 GiB trên T4, nên GPU này không đủ. Chưa chạy notebook Colab/Kaggle, nên mọi tiêu chí cần `results/own/` đều **CHƯA ĐO**.
+- **GPU:** laptop có NVIDIA RTX 3050 Laptop 4 GiB VRAM, không đủ (GUIDE ghi train cần khoảng 5,5 GiB, sinh completion 6,2 GiB). Phần GPU chạy bằng `notebooks/01_train_colab.ipynb` trên **Colab Tesla T4** (sm_75, fp16). Theo `results/own/manifest.json`: Python 3.13.16, TRL 1.19.0, torch 2.14.1+cu130, transformers 5.24.1, peft 0.22.0, accelerate 1.16.0; model `Qwen/Qwen3.5-2B` revision `15852e8c…`; seed 22.
+- **Chi phí đo được:** train GRPO 1.015 s (VRAM reserved đỉnh 6,00 GB), DAPO 1.462 s (6,26 GB, chậm hơn vì Dynamic Sampling sinh 277 nhóm thay vì 120). Sinh completion dev: base 158 s, GRPO 176 s, DAPO 159 s, đỉnh 7,20 GB.
+- **Đầu ra GPU** giải nén vào repo: `results/own/` (log, rollout, `dev.jsonl`, manifest) và `adapters/{grpo,dapo}/`. `python run.py check-run results/own` báo ĐẠT, `python run.py check CP3 --with-own` 13 test đạt.
 - **Kiểm tra đã qua:** `python run.py check CP0` … `check CP5` đều `ĐẠT`; `python run.py test`: 86 test đạt (2 test GPU/smoke bị bỏ chọn theo marker).
 
 ## 2. Dữ liệu và calibration
@@ -39,26 +41,72 @@ Nguồn: `results/data/manifest.json`, `results/calibration.json`, `data/base_pa
 
 ## 3. Trace và metric train
 
-**CHƯA ĐO.** Không có run GPU (mục 1), nên không có `results/own/grpo_log.jsonl`, `results/own/dapo_log.jsonl`, `results/trace.json`. Không có số liệu nào trong mục này được ghi như kết quả đo.
+Nguồn: `results/own/grpo_log.jsonl`, `results/own/dapo_log.jsonl` (60 step mỗi profile: 30 step sinh rollout và 30 step dùng lại), `results/own/manifest.json`, `results/trace.json` (`python run.py trace --source own`).
 
-Khi có run, các giá trị cần đối chiếu là:
+**Trace:** 2 nhóm/profile (`grpo`: `pack_damage-0116` step 9, `shortfall-0112` step 11; `dapo`: `restock-0200`, `restock-0205` step 9), tổng 32 completion. Reward tính lại bằng `rlvr/rewards.py` khớp log **32/32**, advantage tính lại bằng `rlvr/objectives.py` lệch tối đa **1,46·10⁻⁷** (sai số float32). Ví dụ `restock-0200` (DAPO): 3 mẫu `Đáp số: -206` đúng (reward 1,1, advantage +0,935) và các mẫu `-196`/`-190` sai (reward 0,1, advantage −0,935). Mỗi profile có một nhóm `frac_reward_zero_std` = 1 (cả 8 mẫu cùng reward), và nhóm đó có advantage 0 cho mọi mẫu.
 
-| Metric | Đọc thế nào | Giá trị so sánh đã có |
-|---|---|---|
-| `frac_reward_zero_std` | Tỷ lệ nhóm G = 8 có reward đồng nhất (advantage = 0, không có gradient vì beta = 0) | Dự đoán ở bước 1: GRPO ≈ 0,42, DAPO ≈ 0,03 ở các bước đầu. Sau đó GRPO có thể tăng dần khi model học thuộc bài dễ (nhiều nhóm c = 8). DAPO có Dynamic Sampling bỏ nhóm zero-std nên tỷ lệ trên batch huấn luyện phải gần 0, trừ khi hết `max_rounds` và phải bù (xem `ds/rounds`). |
-| `completions/clipped_ratio` | Tỷ lệ completion chạm 128 token mà không có EOS (truncated) | DAPO vừa mask completion bị cắt khỏi loss, vừa có phạt mềm từ 112 token, nên kỳ vọng tỷ lệ này giảm hoặc giữ thấp hơn GRPO. |
-| `entropy` | Độ phân tán phân phối token | RL thường làm entropy giảm. Clip-Higher (ε_high = 0,28) của DAPO được thiết kế để entropy giảm chậm hơn GRPO. |
-| `clip_ratio/region_mean` | Tỷ lệ token có ratio bị clip | Bằng 0 ở bước sinh rollout (ratio = 1), chỉ khác 0 ở bước dùng lại rollout. |
+**4 metric train** ("đầu" là trung bình 5 step sinh rollout đầu tiên, "cuối" là 5 step sinh rollout cuối):
 
-**Rollout reuse (`num_iterations = 2`):** mỗi vòng sinh 32 completion (4 nhóm × 8) được dùng cho 2 bước update. Ở bước thứ nhất policy cũ và mới trùng nhau nên ratio = 1, clip không có tác dụng. Ở bước thứ hai policy đã đổi sau một update nên ratio ≠ 1, và đó là lúc `clip_ratio/region_mean` > 0. Vì vậy cần đọc metric clip theo cặp bước (lẻ/chẵn), không đọc từng bước riêng lẻ.
+| Metric | GRPO đầu → cuối | DAPO đầu → cuối | Đọc |
+|---|---|---|---|
+| `frac_reward_zero_std` | 0,20 → 0,95 (step 1: 0,25) | 0,125 → 0,98 (step 1: 0,0) | Xem phân tích bên dưới. |
+| `completions/clipped_ratio` | 0,0 suốt 60 step | 0,0009 trung bình (1 step khác 0) | Completion rất ngắn (31–39 token trung bình, giới hạn 128), nên mask truncated và phạt từ 112 token của DAPO gần như không được kích hoạt. Run này không cho thấy khác biệt nào giữa hai profile ở mặt độ dài. |
+| `entropy` | 0,131 → 0,028 | 0,153 → 0,012 | Cả hai giảm mạnh, DAPO còn giảm nhiều hơn. Điều này **trái** kỳ vọng Clip-Higher giữ entropy, nhưng không tách được nguyên nhân: DAPO có nhiều nhóm có tín hiệu hơn ở đầu run nên nhận nhiều cập nhật hiệu quả hơn, và dữ liệu cũng khác. |
+| `clip_ratio/region_mean` | 0 ở 30/30 step sinh; trung bình 0,0044, max 0,042 ở step dùng lại | 0 ở 30/30 step sinh; trung bình 0,0044, max 0,066 ở step dùng lại | Đúng như lý thuyết rollout reuse (bên dưới). |
 
-**Tách correctness, format và phạt độ dài:** reward tổng = correctness (0/1) + format (0/0,1) (+ overlong ∈ [−1, 0] với DAPO), cùng trọng số 1,0 (`rlvr/profiles.py: reward_setup`). Khi có log, cần trích riêng `correctness`, format và overlong theo step. Format chỉ đóng góp tối đa 0,1, nên nếu reward tăng mà correctness đứng yên thì phần tăng chủ yếu là do model học đúng định dạng. Phạt độ dài chỉ khác 0 khi completion dài hơn 112 token.
+Correctness trên batch train tăng từ 0,625 → 0,981 (GRPO) và 0,544 → 1,0 (DAPO). Độ dài trung bình tăng nhẹ: 31,9 → 36,6 và 31,5 → 39,3 token.
+
+**So `frac_reward_zero_std` với dự đoán ở bước 1:**
+- **DAPO khớp dự đoán:** step 1 = 0,0, trung bình 5 step đầu 0,025 (`manifest.train.dapo.first5`), so với dự đoán 0,0277.
+- **GRPO thấp hơn dự đoán một chút:** step 1 = 0,25, 5 step đầu 0,35, so với 0,4227. Mỗi step chỉ có 4 nhóm nên giá trị bị lượng tử theo bước 0,25, và độ lệch này nằm trong nhiễu lấy mẫu.
+- **Về cuối run cả hai tiến về 1:** model đã học thuộc tập train, nên gần như mọi nhóm đều đúng cả 8/8. Ở GRPO, 5 step cuối có `frac_reward_zero_std` = 1,0, tức là **không còn gradient** (beta = 0). Dynamic Sampling của DAPO cũng hết tín hiệu. Trong 30 batch DAPO đã sinh 277 nhóm để lấy 120 nhóm cần dùng, 26/30 batch phải sinh nhiều hơn 1 vòng, và **63/120 vị trí phải bù bằng nhóm zero-std** khi hết `max_rounds` = 3. Gần như toàn bộ phần bù nằm ở nửa sau: batch 1–10 bù 1, batch 11–20 bù 26, batch 21–30 bù 36. Nghĩa là 60 step đã vượt quá lượng tín hiệu tập 240 bài cung cấp được.
+
+**Rollout reuse (`num_iterations = 2`):** mỗi vòng sinh 32 completion (4 nhóm × 8) được dùng cho 2 bước update. Ở bước thứ nhất policy cũ và mới trùng nhau nên ratio = 1, clip không có tác dụng: log cho `clip_ratio/region_mean` = 0 ở cả 30 step `rollout_reused = false` của mỗi profile. Ở bước thứ hai policy đã đổi sau một update nên ratio ≠ 1, và clip bắt đầu có tác dụng: trung bình 0,0044 ở các step `rollout_reused = true`. Step dùng lại cũng nhanh hơn, ví dụ GRPO step 1 mất 25,1 s còn step 2 mất 9,9 s, vì không phải sinh rollout.
+
+**Tách correctness, format và phạt độ dài:** reward tổng = correctness (0/1) + format (0/0,1) (+ overlong ∈ [−1, 0] với DAPO), cùng trọng số 1,0 (`rlvr/profiles.py: reward_setup`). Ở GRPO step 1, `rewards/format_reward/mean` = 0,1 với std 0, tức là model gốc đã viết đúng định dạng 100 %. Vì vậy toàn bộ phần reward tăng (0,66 → 1,10) đến từ correctness, không phải từ format. Overlong penalty gần như luôn bằng 0 vì completion không vượt 112 token.
 
 ## 4. Đánh giá và quyết định
 
-**CHƯA ĐO.** Không có `results/own/dev.jsonl` nên không chạy được `python run.py eval --source own --split dev`. Vì threshold phải chọn trên dev rồi khóa trước held-out, tôi **không điền** `ACCEPTANCE.yaml` (để `null` theo SUBMISSION.md) và **không lock protocol**. Không có bảng base/GRPO/DAPO, CI, quyết định hay lỗi theo ID. Không chọn threshold "trên giấy", vì như vậy sẽ là chọn mà không có dữ liệu dev.
+Phương pháp (`rlvr/metrics.py`): pass@k không chệch từ n = 4 mẫu (T = 0,8, seed 2222), cùng 1 mẫu greedy tính riêng. CI 95 % của Δ bằng paired bootstrap phân tầng theo họ (2.000 vòng, seed 2209). Chấm bằng C1 `verify_final_line` có cờ truncated.
 
-Phần code đánh giá đã viết và kiểm trên CPU (`rlvr/metrics.py`, 4 test CP4 đạt): pass@k không chệch, CI 95 % bằng paired bootstrap phân tầng theo họ (2.000 vòng, seed 2209, phân vị nearest-rank chỉ số 49 và 1949), bảng tổng hợp tách mẫu greedy khỏi pass@k.
+### 4.1 Dev (160 bài, 4 họ × 40; 2.400 dòng; `results/dev.json`)
+
+| Checkpoint | pass@1 | pass@4 | greedy | format | truncation | độ dài TB |
+|---|---:|---:|---:|---:|---:|---:|
+| Base | 0,5547 | 0,8125 | 0,5438 | 0,9938 | 0,0 | 30,7 |
+| GRPO | 0,9844 | 1,0 | 1,0 | 0,9975 | 0,0013 | 39,3 |
+| DAPO | 0,9984 | 1,0 | 1,0 | 1,0 | 0,0 | 38,8 |
+
+| Δ (CI 95 %) | pass@1 | pass@4 |
+|---|---|---|
+| GRPO − Base | +0,4297 [0,3859; 0,4703] | +0,1875 [0,1313; 0,2438] |
+| DAPO − Base | +0,4438 [0,4000; 0,4859] | +0,1875 [0,1313; 0,2438] |
+| DAPO − GRPO | +0,0141 [0,0047; 0,0250] | 0,0 [0,0; 0,0] |
+
+pass@1 theo họ (base → GRPO / DAPO): pack_damage 0,319 → 0,975 / 1,0; restock 0,775 → 1,0 / 1,0; shortfall 0,881 → 0,988 / 1,0; three_batches 0,244 → 0,975 / 0,994. Không họ nào giảm. Hai họ base yếu nhất (pack_damage, three_batches) tăng nhiều nhất.
+
+**Lỗi cụ thể theo ID** (dev, GRPO sai 10/640 mẫu, DAPO sai 1/640):
+- `shortfall-0311`, GRPO mẫu 2, đáp án `-372`: `127 - 251 = -54` → `-54 × 3 = -162` → `Đáp số: -162`. Model lập đúng biểu thức nhưng **sai phép trừ** (đúng là −124). Format hoàn toàn đúng nên reward format vẫn là 0,1, chỉ correctness bằng 0. Đây là lỗi số học, không phải lỗi hợp đồng đầu ra.
+- `pack_damage-0338`, GRPO mẫu 1: model lan man giải thích đề bài và chạm 128 token mà không có EOS (`truncated = true`). C1 chấm 0 dù chưa đến dòng đáp số. Đây là completion bị cắt duy nhất ở dev (truncation GRPO 1/800).
+- `three_batches-0322`, DAPO mẫu 0: `860 + 664 + 974 = 2508` (đúng là 2498), dẫn đến 2076 thay vì 2066. Đây là lỗi duy nhất của DAPO trên dev, cũng là lỗi cộng.
+
+### 4.2 Threshold đã chọn và lý do
+
+Chọn sau khi đọc dev, khóa bằng `python run.py lock-protocol --source own` và commit `CP4: lock protocol` **trước** khi sinh completion held-out. `results/protocol.json` lưu SHA-256 của `ACCEPTANCE.yaml`, `rlvr/verifiers.py`, `rlvr/prompting.py`, `results/dev.json` và tập held-out.
+
+| Threshold | Giá trị | Lý do |
+|---|---:|---|
+| `min_delta_pass_at_1` | 0,05 | Mức cải thiện có ý nghĩa thực tế: 5 điểm phần trăm, tức khoảng 10 trên 200 bài held-out. Không đặt sát mức +0,43 của dev, vì held-out gồm 2 họ **chưa từng train** (`two_sites`, `two_channels`) nên kỳ vọng cải thiện nhỏ hơn nhiều. Threshold là mức tối thiểu để đáng triển khai, không phải dự đoán kết quả. |
+| `min_ci_lower_pass_at_1` | 0,0 | Cận dưới CI 95 % phải > 0: cải thiện phải phân biệt được với nhiễu lấy mẫu bài, không chỉ dương ở ước lượng điểm. |
+| `min_delta_pass_at_4` | 0,0 | RL dễ làm hẹp phân phối (entropy giảm mạnh ở mục 3), có thể tăng pass@1 nhưng giảm pass@k. Yêu cầu Δ pass@4 ≥ 0 để không đổi khả năng giải bằng nhiều mẫu lấy một mẫu chắc chắn hơn. Trên dev, pass@4 của base 0,81 chưa bão hòa nên điều kiện này có ý nghĩa. |
+| `min_format_rate` | 0,95 | Base đạt 0,994 trên dev. Cho phép tối đa 5 % completion sai hợp đồng `Đáp số: N`. Thấp hơn mức đó thì checkpoint gây lỗi parse cho hệ thống dùng nó, dù pass@1 cao. |
+| `max_family_drop_pass_at_1` | 0,05 | Không họ bài nào được giảm quá 5 điểm phần trăm so với base. Trung bình tăng không được che đi một họ bị hỏng, và trên held-out điều này áp dụng cho từng họ mới. |
+
+Quyết định chọn ACCEPT_GRPO, ACCEPT_DAPO hay KEEP_BASE do `rlvr/evaluation.py: decision_for` áp dụng: một checkpoint được nhận khi đạt cả 5 điều kiện, và nếu cả hai cùng đạt thì chọn checkpoint có Δ pass@1 lớn hơn. Nếu áp dụng lên dev thì cả GRPO lẫn DAPO đều đạt. Đó **không** phải quyết định cuối: quyết định cuối chỉ tính trên held-out.
+
+### 4.3 Held-out
+
+**Chờ chạy held-out:** cần `t3d22-heldout.zip` từ notebook với `STAGE = "heldout"`.
 
 **Giới hạn của CI (áp dụng khi có run):**
 - Bootstrap chỉ lấy mẫu lại **bài**, không lấy mẫu lại **seed train** hay seed sinh. CI không phản ánh độ biến thiên giữa các lần train, trong khi mỗi profile chỉ train 1 lần, 60 bước.
