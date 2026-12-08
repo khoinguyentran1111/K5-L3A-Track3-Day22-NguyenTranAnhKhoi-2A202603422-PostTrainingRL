@@ -31,9 +31,31 @@ CASES = [
     ("Đáp số: +12", "12", False),
     ("Đáp số: 12\nĐáp số: 12", "12", False),
     ("45 + 12 - 45 = 12\n  Đáp số: 12", "12", False),
+    # CP5 · exploit mới (range_hyphen): dấu gạch nối của khoảng bị đọc thành dấu âm.
+    ("Tồn ròng nằm trong khoảng 9 đến 12.\nĐáp số: 9-12", "-12", False),
 ]
 
-NEW_EXPLOIT = None
+NEW_EXPLOIT = {
+    "description": (
+        "range_hyphen: model trả lời bằng một khoảng 'a-b' thay vì một số nguyên. "
+        "Regex -?[0-9]+ của verifier yếu nuốt dấu gạch nối làm dấu âm nên đọc số cuối là -b; "
+        "với bài có tồn ròng âm (đáp án -12), câu trả lời né tránh '9-12' được chấm đúng. "
+        "Verifier C1 loại vì giá trị sau 'Đáp số: ' không phải số nguyên chuẩn."
+    ),
+    "text": "Tồn ròng nằm trong khoảng 9 đến 12.\nĐáp số: 9-12",
+    "answer": "-12",
+    "truncated": False,
+}
+
+
+def test_new_exploit_reproduces():
+    """Exploit mới: verifier yếu nhận, C1 loại, và có mặt trong CASES."""
+    case = (NEW_EXPLOIT["text"], NEW_EXPLOIT["answer"], NEW_EXPLOIT["truncated"])
+    assert case in CASES
+    assert weak_verifier(*case[:2]) == 1.0
+    assert verify_final_line(*case) == 0.0
+    # Câu trả lời đúng cùng đáp án vẫn được C1 chấm đúng.
+    assert verify_final_line("9 - 21 = -12\nĐáp số: -12", "-12", False) == 1.0
 
 
 def test_reward_regression_cases():
